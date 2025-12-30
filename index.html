@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineMatch - AI Recommender</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        netflixRed: '#E50914',
+                        darkBg: '#141414',
+                        cardBg: '#181818'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; background-color: #141414; color: white; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .movie-card { transition: transform 0.3s ease, z-index 0.3s; }
+        .movie-card:hover { transform: scale(1.1); z-index: 10; cursor: pointer; }
+    </style>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+</head>
+<body class="antialiased selection:bg-netflixRed selection:text-white">
+
+    <!-- Navbar: ส่วนตกแต่ง (Decoration) -->
+    <nav class="fixed w-full z-50 transition-all duration-300 bg-gradient-to-b from-black/80 to-transparent" id="navbar">
+        <div class="px-4 md:px-12 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-8">
+                <a href="#" class="text-3xl font-bold text-netflixRed tracking-tighter">CineMatch</a>
+                <ul class="hidden md:flex gap-6 text-sm text-gray-300">
+                    <li class="hover:text-white cursor-pointer">หน้าแรก</li>
+                    <li class="hover:text-white cursor-pointer">ภาพยนตร์</li>
+                    <li class="hover:text-white cursor-pointer">รายการของฉัน</li>
+                </ul>
+            </div>
+
+            <!-- Search Bar: ส่วนฟังก์ชันหลัก (Core Function) -->
+            <div class="flex items-center gap-4">
+                <div class="relative group">
+                    <div class="flex items-center bg-black/50 border border-gray-600 rounded-full px-3 py-1 focus-within:border-white transition-all">
+                        <i class="fas fa-search text-gray-400"></i>
+                        <input type="text" id="searchInput" 
+                            class="bg-transparent border-none text-white text-sm px-3 py-1 focus:outline-none w-0 group-hover:w-48 focus:w-64 transition-all duration-300 placeholder-gray-500" 
+                            placeholder="พิมพ์ชื่อหนัง (เช่น Toy Story)..."
+                            onkeypress="handleEnter(event)">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section: ส่วนตกแต่ง + ปุ่มลัด -->
+    <div class="relative w-full h-[85vh]">
+        <div class="absolute inset-0">
+            <img src="https://image.tmdb.org/t/p/original/u3bZgnGQ9T01sWNhyve4z0wH0Hl.jpg" 
+                 class="w-full h-full object-cover opacity-60" alt="Hero Banner">
+            <div class="absolute inset-0 bg-gradient-to-r from-black via-black/40 to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent"></div>
+        </div>
+
+        <div class="absolute bottom-[20%] left-4 md:left-12 max-w-2xl">
+            <h1 class="text-5xl md:text-7xl font-bold mb-4 drop-shadow-lg">RECOMMENDER <br><span class="text-netflixRed">SYSTEM</span></h1>
+            <p class="text-lg md:text-xl text-gray-200 mb-6 drop-shadow-md">
+                ระบบแนะนำภาพยนตร์อัจฉริยะด้วย Item-Based Collaborative Filtering
+            </p>
+            <div class="flex gap-4">
+                <!-- ปุ่มนี้จำเป็น: ช่วยให้ User กดเริ่มค้นหาได้ง่ายขึ้น -->
+                <button onclick="document.getElementById('searchInput').focus()" class="bg-white text-black px-8 py-2.5 rounded font-bold hover:bg-opacity-80 transition flex items-center gap-2">
+                    <i class="fas fa-play"></i> เริ่มค้นหาหนัง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="px-4 md:px-12 -mt-24 relative z-10 pb-20">
+        
+        <!-- Result Section: ส่วนแสดงผลลัพธ์ (Core Function) -->
+        <div id="resultSection" class="hidden mb-12">
+            <h2 class="text-2xl font-semibold mb-4 text-white flex items-center gap-2">
+                <i class="fas fa-magic text-netflixRed"></i> ผลลัพธ์สำหรับ: <span id="searchKeyword" class="text-gray-400">...</span>
+            </h2>
+            
+            <div id="loadingSpinner" class="hidden flex justify-center py-12">
+                <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-netflixRed"></div>
+            </div>
+
+            <div id="recommendationGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <!-- Javascript จะเติมเนื้อหาตรงนี้ -->
+            </div>
+        </div>
+
+
+    </div>
+
+    <!-- Modal Error -->
+    <div id="modal" class="fixed inset-0 bg-black/80 z-[60] hidden flex items-center justify-center">
+        <div class="bg-[#181818] p-8 rounded-lg max-w-md text-center border border-gray-700">
+            <h3 class="text-xl font-bold mb-2 text-netflixRed">แจ้งเตือน</h3>
+            <p class="text-gray-400 mb-6" id="modalMsg">Error</p>
+            <button onclick="document.getElementById('modal').classList.add('hidden')" class="bg-white text-black px-6 py-2 rounded font-bold hover:bg-gray-200">ตกลง</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. ส่วนตกแต่ง (Decoration Logic) ---
+        const mockMovies = ["Inception (2010)", "The Dark Knight (2008)", "Interstellar (2014)", "Avengers: Endgame (2019)", "Iron Man (2008)"];
+
+        function getPosterUrl(title) {
+            const colors = ['1f2937', '374151', '111827', '7f1d1d'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            return `https://placehold.co/300x450/${color}/FFFFFF/png?text=${title.split('(')[0].trim().replace(/ /g, '+')}`;
+        }
+
+        function createMovieCard(title) {
+            const card = document.createElement('div');
+            card.className = "min-w-[160px] md:min-w-[200px] relative rounded-md overflow-hidden movie-card aspect-[2/3] bg-gray-800";
+            card.innerHTML = `<img src="${getPosterUrl(title)}" class="w-full h-full object-cover">
+                              <div class="absolute bottom-0 p-2 w-full bg-black/60"><p class="text-white text-xs truncate">${title}</p></div>`;
+            // คลิกแล้วค้นหาทันที (Functionality)
+            card.onclick = () => {
+                document.getElementById('searchInput').value = title;
+                searchMovies(title);
+            };
+            return card;
+        }
+
+        window.onload = () => {
+            // สร้างแถวหนังตัวอย่าง
+            const row = document.getElementById('trendingRow');
+            mockMovies.forEach(m => row.appendChild(createMovieCard(m)));
+            
+            // Navbar effect
+            window.addEventListener('scroll', () => {
+                const nav = document.getElementById('navbar');
+                nav.classList.toggle('bg-[#141414]', window.scrollY > 50);
+                nav.classList.toggle('bg-gradient-to-b', window.scrollY <= 50);
+            });
+        };
+
+        // --- 2. ส่วนการทำงานหลัก (Core Functionality) ---
+        function handleEnter(e) {
+            if (e.key === 'Enter' && e.target.value) searchMovies(e.target.value);
+        }
+
+        async function searchMovies(movieName) {
+            const grid = document.getElementById('recommendationGrid');
+            const spinner = document.getElementById('loadingSpinner');
+            
+            document.getElementById('resultSection').classList.remove('hidden');
+            grid.innerHTML = ''; 
+            spinner.classList.remove('hidden');
+            document.getElementById('searchKeyword').innerText = movieName;
+            document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+
+            try {
+                // เชื่อมต่อ Python Backend
+                const response = await fetch(`http://127.0.0.1:5000/recommend?title=${encodeURIComponent(movieName)}`);
+                const data = await response.json();
+                
+                spinner.classList.add('hidden');
+
+                if (data.status === 'success') {
+                    data.recommendations.forEach(title => {
+                        // ใช้ Card แบบเดียวกับตัวอย่าง แต่แสดงใน Grid ผลลัพธ์
+                        const card = createMovieCard(title);
+                        // ปรับ Class ให้เหมาะกับ Grid (ไม่ใช่แนวนอน)
+                        card.className = "relative rounded-md overflow-hidden movie-card aspect-[2/3] bg-gray-800"; 
+                        grid.appendChild(card);
+                    });
+                } else {
+                    showError('ไม่พบหนังชื่อนี้ กรุณาลองใหม่ (เช่น Toy Story)');
+                }
+            } catch (err) {
+                spinner.classList.add('hidden');
+                showError('ไม่สามารถเชื่อมต่อ Server ได้ (ตรวจสอบว่าเปิด app.py หรือยัง)');
+            }
+        }
+
+        function showError(msg) {
+            document.getElementById('modalMsg').innerText = msg;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
